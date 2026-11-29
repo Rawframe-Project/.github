@@ -12,10 +12,8 @@
 
 #include <stdbool.h>
 
-// The backend the library's vector code runs on: the one the build
-// targets, or the one chosen at run time where the library builds its
-// kernels once per backend: "avx2", "neon" or "scalar". The string is
-// static.
+// The backend the library's vector code was built for: "avx2", "neon"
+// or "scalar". The string is static.
 // NOLINTNEXTLINE(readability-redundant-declaration): base.h may declare it
 const char* @P@GetSimdBackend(void);
 
