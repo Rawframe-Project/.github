@@ -44,9 +44,11 @@ RUN apt-get update -q \
 # Node.js for the WebAssembly tests: Node's WASI runs the suites, and
 # Puppeteer drives headless Chrome (it downloads its own Chrome, which the
 # libraries above let start). The release is verified by its checksum.
-ARG NODE_VERSION=22.23.3
-ARG NODE_SHA256_AMD64=df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de
-ARG NODE_SHA256_ARM64=a44aeb94849a299b22df10b9e622ec2f605c2183501bc40590705131de7c740f
+# Node 24: Node 22's V8 crashes in its garbage collector's stack walk on
+# the engine's wasm tests.
+ARG NODE_VERSION=24.22.3
+ARG NODE_SHA256_AMD64=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb
+ARG NODE_SHA256_ARM64=6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c
 RUN case "$TARGETARCH" in \
         amd64) arch=x64 sum=$NODE_SHA256_AMD64 ;; \
         arm64) arch=arm64 sum=$NODE_SHA256_ARM64 ;; \
