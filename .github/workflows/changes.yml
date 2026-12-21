@@ -1,6 +1,8 @@
 # Tells a repository's CI whether a pull request changes anything beyond
 # documentation, so a docs-only change skips the builds and finishes within
-# the changed-files budget. Pushes and scheduled runs always count as code.
+# the changed-files budget. A release pull request that changes nothing but
+# the notes and its version lines skips them too: main's own run has tested
+# every line of code in it. Pushes and scheduled runs always count as code.
 # It reads the pull request's file list through the API, without a checkout.
 #
 #   jobs:
@@ -41,12 +43,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           DOCS: ${{ inputs.docs }}
         run: |
+          set -euo pipefail
           if [ -z "$NUMBER" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | {filename, previous_filename, status, patch}')
           # Both names of a renamed file count; the API lists at most 3000
-          # files, so a list that long may be cut and counts as code.
-          files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          if [ "$(wc -l <<<"$files")" -ge 3000 ] || grep -qvE "$DOCS" <<<"$files"; then code=true; else code=false; fi
+          # files, so a list that long may be cut and counts as code, and so
+          # does an empty one.
+          code=$(jq -s --arg docs "$DOCS" '
+            length == 0 or length >= 3000
+            or any(.[] | .filename, (.previous_filename // empty); test($docs) | not)' <<<"$files")
+          # release-please's own branch, never a fork's: every file is changed
+          # in place, and outside the documentation every changed line is one
+          # of the version lines release-please writes, the same but for its
+          # numbers. A file without a patch (binary or too large) is code.
+          if [ "$code" = true ] && [[ $HEAD_REF == release-please--* ]] && [ "$HEAD_REPO" = "$REPO" ]; then
+            code=$(jq -s --arg docs "$DOCS" '
+              def version_line:
+                test("^ *\"(\\.|version)\": \"[0-9]+\\.[0-9]+\\.[0-9]+\",?$")
+                or test("^#define [A-Z0-9_]+_VERSION_(MAJOR|MINOR|PATCH) [0-9]+$")
+                or test("^#define [A-Z0-9_]+_VERSION(_STRING)? \"[0-9]+\\.[0-9]+\\.[0-9]+\"$")
+                or test("^ *public const u?int Version(Major|Minor|Patch) = [0-9]+;$");
+              def lines($sign): [.patch | split("\n")[] | select(startswith($sign)) | .[1:]];
+              def shape: map(gsub("[0-9]+"; "0"));
+              length < 3000 and length > 0
+              and all(.[]; .status == "modified")
+              and all(.[] | select(.filename | test($docs) | not);
+                .patch != null
+                and (lines("-") + lines("+") | length > 0 and all(.[]; version_line))
+                and (lines("-") | shape) == (lines("+") | shape))
+              | not' <<<"$files")
+          fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "code changed: $code"
