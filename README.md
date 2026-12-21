@@ -8,7 +8,7 @@ Shared files for every repository of the Rawframe Project organization.
   - `pr-title.yml`: the conventional pull request title.
   - `docs-check.yml`: the documentation check, superseded by the action below.
   - `cpp.yml`: builds and tests one CMake preset, on Linux inside the CI image, with ccache and the Mesa shader cache warmed from `main`.
-  - `changes.yml`: tells CI whether a pull request changes anything beyond documentation.
+  - `changes.yml`: tells CI whether a pull request changes anything beyond documentation or a release's version lines.
   - `zizmor.yml`: audits the repository's workflows.
   - `cache-prune.yml`: deletes the cache entries of `main` that a newer save replaced.
   - `pr-gate.yml`: closes a pull request from outside the organization that does not close an `accepted` issue.
