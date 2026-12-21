@@ -1,6 +1,8 @@
 # Tells a repository's CI whether a pull request changes anything beyond
 # documentation, so a docs-only change skips the builds and finishes within
-# the changed-files budget. Pushes and scheduled runs always count as code.
+# the changed-files budget. A release pull request that changes nothing but
+# the notes and version numbers skips them too: main's own run has tested
+# every line of code in it. Pushes and scheduled runs always count as code.
 # It reads the pull request's file list through the API, without a checkout.
 #
 #   jobs:
@@ -41,6 +43,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           DOCS: ${{ inputs.docs }}
         run: |
           if [ -z "$NUMBER" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -48,5 +52,16 @@ jobs:
           # files, so a list that long may be cut and counts as code.
           files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
           if [ "$(wc -l <<<"$files")" -ge 3000 ] || grep -qvE "$DOCS" <<<"$files"; then code=true; else code=false; fi
+          # release-please's own branch, never a fork's. In every file that is
+          # not documentation the removed and the added lines must be the same
+          # once their numbers are taken out. GitHub leaves out the patch of a
+          # file that is binary or too large, and such a file counts as code.
+          if [ "$code" = true ] && [[ $HEAD_REF == release-please--* ]] && [ "$HEAD_REPO" = "$REPO" ]; then
+            only=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[]' | jq -s --arg docs "$DOCS" '
+              def lines($sign): [(.patch // "") | split("\n")[] | select(startswith($sign)) | .[1:] | gsub("[0-9]+"; "0")];
+              map(select(.filename | test($docs) | not))
+              | all(.[]; .status == "modified" and (.patch != null) and lines("-") == lines("+"))')
+            if [ "$only" = true ]; then code=false; fi
+          fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "code changed: $code"
