@@ -150,7 +150,8 @@ Over budget, tests are pruned or merged before anything else is added.
 - Pull requests are squash-merged; the title becomes the commit on `main`. Auto-merge is on; a pull request merges when its checks pass.
 - Checks that run on a self-hosted runner run only for branches of the same repository, never for code from a fork. Outside pull requests run on hosted runners or after a maintainer approves the run.
 - Small fixes to one area share a pull request, one commit each. A security fix, a release and a deliberate change of behavior stay on their own.
-- Before a pull request merges, a reviewer session reviews it in a fresh context: correctness first, then the standard. Its verdict names a commit; a later push that changes code is reviewed again, a rebase or a change of documentation alone is not.
+- Before a pull request merges, a reviewer session reviews it in a fresh context: correctness first, then the standard. For one that changes only documentation, the manager's own reading is enough. Files that steer agents or releases (`AGENTS.md`, skills, `CHANGELOG.md`, workflows) and this repository's pages are not documentation in that sense: a reviewer always reads them.
+- A verdict names a commit. A later push that changes code or one of those files is reviewed again; a rebase or a change of documentation alone is not.
 - A red `main` is fixed before any other work.
 - Commits and pull requests carry no `Co-Authored-By`, "Generated with", model or session lines.
 
