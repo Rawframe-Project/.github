@@ -24,7 +24,7 @@ ROOT_MARKDOWN = {
 }
 MARKDOWN_FOLDERS = ("docs/", ".agents/", ".github/")
 
-LIMITS = {"AGENTS.md": 200}
+LIMITS = {"AGENTS.md": 100}
 PAGE_LIMIT = 400
 SKILL_LIMIT = 500
 
