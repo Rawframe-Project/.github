@@ -36,21 +36,19 @@ Never committed: plans, research notes, work logs, state files, decision journal
 
 ## AGENTS.md
 
-Hand-written, at most 200 lines. For each line ask whether an agent would make a mistake without it; if not, delete it.
+Written by hand, about 80 lines and never more than 100. A line belongs in it only when an agent would make a mistake without it and nothing would tell it so: a rule a check enforces is stated by the check, and a rule a page of `docs/` explains is stated there and linked. Current models follow each line literally, so a stale or needless one does harm.
 
 It contains, in this order:
 
-1. **What the product is** in two or three sentences, and the few things it never compromises on.
-2. **Commands** an agent cannot guess: build, the changed-files check, the full check, how to run one test.
-3. **Ways to hurt yourself:** the actions in this repository that damage state, other sessions or the machine, and what to do instead. Every repository includes: never kill a process found by matching a name or path; kill only a PID you started.
-4. **Invariants** that are not visible from one file (determinism, dependency direction, ABI rules, generated files).
-5. **Testing rules** specific to the repository, on top of [Tests](#tests).
-6. **Documentation rules:** a link to this standard's [Documentation](#documentation) section and anything specific.
-7. **Pull requests:** the commit title scopes the repository uses.
+1. **What the product is,** in two or three sentences, and the few things it never compromises on.
+2. **Commands** an agent cannot guess: build, the quick and changed checks, how to run one test.
+3. **What to know before a change:** what damages state silently, what must change together, which files are generated or synced, what must never be touched, and why.
+4. **Testing rules** of this repository, on top of [Tests](#tests).
+5. **Pull requests:** the title scopes, and what a body must say beyond Problem, Change and Verification.
 
-It does not contain directory tours, file catalogs, feature lists, API descriptions, history, dates, decision numbers, or anything the code already says. Long procedures that are needed only sometimes become skills.
+It does not contain directory tours, file catalogs, lists a script holds, limits of a machine or a tool, history, dates or numbers that will move. Long procedures that are needed only sometimes become skills. When a line turns out wrong, delete or correct it in the pull request that shows it.
 
-Preferences of the owner that are not about the product (language of conversation, the no em dash rule) live in the organization's workspace guide and in the documentation check, not in each repository.
+What holds for every session (the shared machine, processes, the owner's preferences) lives in the organization's workspace guide, not in each repository.
 
 ## Documentation
 
@@ -110,7 +108,7 @@ Tests protect the core of the product: deterministic results, wire and file form
 - **Integration tests** that drive real devices, sound servers, windows, emulators or browsers carry an `integration` label. They may read the clock and use localhost networking, stay out of the changed-files check, and are kept to a few end-to-end scenarios.
 - An integration test skips only when its environment is absent, never when it is present and failing: with `DISPLAY` set, a refused connection fails the test with the reason. A server a test fixture starts stays stable between clients (`Xvfb -noreset`; without it Xvfb resets when its last client leaves and refuses connections while it reloads, which parallel tests turn into random skips).
 - A check that fails intermittently is moved out of the required pull request check into the nightly run, with an issue, until it is fixed. It is never retried.
-- Generated sources and test data may be committed when CI cannot regenerate them. `docs/operations/` names the generator and the command, and `AGENTS.md` lists the generated paths. Anything a test needs to regenerate its data, such as oracle generators in an old private repository, moves into the repository's `tools/` before the migration finishes. If a generator is lost, the data stays as committed golden data, `docs/operations/` says the generator is missing, and an issue tracks writing it again.
+- Generated sources and test data may be committed when CI cannot regenerate them. `docs/operations/` names the generator and the command, and `AGENTS.md` links to it. Anything a test needs to regenerate its data, such as oracle generators in an old private repository, moves into the repository's `tools/` before the migration finishes. If a generator is lost, the data stays as committed golden data, `docs/operations/` says the generator is missing, and an issue tracks writing it again.
 - Size and speed budgets the product promises are checked with a stated tolerance, never as exact counts.
 
 ### Assertions in code
@@ -139,18 +137,9 @@ Over budget, tests are pruned or merged before anything else is added.
 - Work is tracked in GitHub issues. A session opens an issue for every piece of work it starts and closes it through the pull request that finishes it.
 - The organization has one GitHub Project board, [Rawframe](https://github.com/orgs/Rawframe-Project/projects/1). Columns: Backlog, Ready, In progress, In review, Done. Milestones group issues toward a release.
 - The owner and the manager set milestones. Product sessions split them into issues and order Ready.
-- A session takes the top issue of its repository's Ready column, assigns itself, moves it to In progress, and works on that one issue only.
+- A session takes the next issue of its area, or a group of them that belong together, assigns itself and moves them to In progress.
 - The issue body is the progress record: a short problem statement and a checklist the session updates. Findings that matter later go into the issue as comments, not into files.
 - Labels: `bug`, `feature`, `docs`, `test` (a missing or weak test), `performance`, `security`, `chore`, `blocked`, `accepted` (an outside request a maintainer approved), `duplicate`, `wontfix`. `tools/repo-setup.sh` applies them with the merge settings and the ruleset. Questions for the owner are never written in a public repository; they go to the manager.
-
-## Sessions
-
-Each repository has one agent session, named after the repository, which the workspace starts and keeps running.
-
-- A session works when it has work: an issue in its Ready column, a message from the manager, or a review on its pull request. With none of these it stops and waits; it does not poll on a short timer.
-- A session that waits on something slow (a CI run, a long fuzz pass) checks back at the pace of that thing, not every few minutes.
-- The queue is the repository's Ready column. A session that finishes an issue takes the next one; when Ready is empty it tells the manager and stops.
-- Heavy local jobs (full checks, large builds, fuzzing, emulators) run through `tools/heavy.sh` of the workspace, so sessions do not starve each other on the shared machine.
 
 ## Changes
 
@@ -160,8 +149,8 @@ Each repository has one agent session, named after the repository, which the wor
 - The body follows the template: Problem, Change, Verification (what was run and what it showed). It ends with `Closes #<issue>`.
 - Pull requests are squash-merged; the title becomes the commit on `main`. Auto-merge is on; a pull request merges when its checks pass.
 - Checks that run on a self-hosted runner run only for branches of the same repository, never for code from a fork. Outside pull requests run on hosted runners or after a maintainer approves the run.
-- One issue, one pull request. Unrelated fixes go in separate pull requests.
-- Before a pull request merges, the `reviewer` session reviews it in a fresh context: correctness first, then the standard. It comments on the pull request; the author fixes what it finds.
+- Small fixes to one area share a pull request, one commit each. A security fix, a release and a deliberate change of behavior stay on their own.
+- Before a pull request merges, a reviewer session reviews it in a fresh context: correctness first, then the standard. Its verdict names a commit; a later push that changes code is reviewed again, a rebase or a change of documentation alone is not.
 - A red `main` is fixed before any other work.
 - Commits and pull requests carry no `Co-Authored-By`, "Generated with", model or session lines.
 
