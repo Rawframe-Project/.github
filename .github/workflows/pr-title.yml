@@ -103,7 +103,7 @@ jobs:
               # placeholder still to be filled in and no character a shell's
               # escapes made of the text. What stands in code is left alone.
               body = os.environ.get("BODY") or ""
-              prose = re.sub(r"(?ms)^(```|~~~).*?^\1|`[^`\n]*`", "", body)
+              prose = re.sub(r"(?ms)^(```|~~~).*?^\1|`[^`\n]*`", "`", body)
               for word in sorted(set(re.findall(r"\b(?:TODO|TBD|FIXME|[A-Z]+_RESULT|[A-Z]+_HERE)\b", prose))):
                   problems.append(f"the body still holds the placeholder {word}")
               for word in re.findall(r"(?m)^\s*[-*] +([A-Z][A-Z_]{2,})\s*$", prose):
