@@ -38,7 +38,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'EOF'
-          import json, os, re, sys, urllib.error, urllib.request
+          import json, os, re, sys, time, urllib.error, urllib.request
+          # GitHub's API answers 429 or 5xx on a busy day, which says nothing
+          # about the title: asked again after 2, 4, 8 and 16 seconds.
+          def ask(path, accept):
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/{os.environ['REPO']}/{path}",
+                  headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": accept})
+              for wait in (2, 4, 8, 16, 0):
+                  try:
+                      with urllib.request.urlopen(request, timeout=10) as f:
+                          return json.load(f)
+                  except OSError as e:
+                      code = getattr(e, "code", 0)
+                      if not wait or (code and code != 429 and code < 500):
+                          raise
+                      time.sleep(wait)
           title = os.environ["TITLE"]
           scopes = os.environ["SCOPES"].split()
           types = "feat|fix|perf|refactor|docs|test|build|ci|chore"
@@ -66,11 +81,7 @@ jobs:
           try:
               # By the API and with the token: raw.githubusercontent.com counts
               # the runners' shared addresses and answers 429 on a busy day.
-              request = urllib.request.Request(
-                  f"https://api.github.com/repos/{os.environ['REPO']}/contents/.release-please-manifest.json?ref={os.environ['BASE']}",
-                  headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github.raw+json"})
-              with urllib.request.urlopen(request, timeout=20) as f:
-                  versions = json.load(f).values()
+              versions = ask(f"contents/.release-please-manifest.json?ref={os.environ['BASE']}", "application/vnd.github.raw+json").values()
               major = max(int(str(v).split(".")[0]) for v in versions)
           except urllib.error.HTTPError as e:
               if e.code != 404:
@@ -114,11 +125,7 @@ jobs:
           # ships a perf or a refactor in a patch release, which promises none.
           if m and m.group(1) not in ("feat", "fix") and not re.search(r"(?m)^Release-As: ", os.environ.get("BODY") or ""):
               for page in range(1, 31):
-                  request = urllib.request.Request(
-                      f"https://api.github.com/repos/{os.environ['REPO']}/pulls/{os.environ['NUMBER']}/files?per_page=100&page={page}",
-                      headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"})
-                  with urllib.request.urlopen(request, timeout=20) as f:
-                      files = json.load(f)
+                  files = ask(f"pulls/{os.environ['NUMBER']}/files?per_page=100&page={page}", "application/vnd.github+json")
                   for file in files:
                       if file["filename"] == "test/hashes.txt" and re.search(r"(?m)^-", file.get("patch") or "-"):
                           problems.append(f"test/hashes.txt moves a golden line, a change of results: title it feat, or fix when it corrects a promised result, not {m.group(1)}")
