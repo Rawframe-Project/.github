@@ -931,7 +931,9 @@ static inline @P@f4 @P@F4ShuffleScalar(@P@f4 v, int i0, int i1, int i2, int i3)
 
 #endif
 
-// The lanes of a comparison's result that hold, bit i for lane i.
+// The lanes of a comparison's result that hold, bit i for lane i. Each lane
+// is all ones or all zeros: for others, such as the signs to flip, NEON
+// gives another answer than the rest.
 static inline int32_t @P@F4LaneMask(@P@f4 mask)
 {
 #if defined(@PP@_SIMD4_SSE2)
