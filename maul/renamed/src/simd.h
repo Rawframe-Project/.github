@@ -931,6 +931,24 @@ static inline @P@f4 @P@F4ShuffleScalar(@P@f4 v, int i0, int i1, int i2, int i3)
 
 #endif
 
+// The lanes of a comparison's result that hold, bit i for lane i.
+static inline int32_t @P@F4LaneMask(@P@f4 mask)
+{
+#if defined(@PP@_SIMD4_SSE2)
+    return _mm_movemask_ps(mask);
+#elif defined(@PP@_SIMD4_NEON)
+    static const uint32_t bits[4] = {1, 2, 4, 8};
+    return (int32_t)vaddvq_u32(vandq_u32(vreinterpretq_u32_f32(mask), vld1q_u32(bits)));
+#elif defined(@PP@_SIMD4_WASM)
+    return (int32_t)wasm_i32x4_bitmask(mask);
+#else
+    uint32_t lanes[4];
+    memcpy(lanes, mask.v, sizeof(lanes));
+    return (int32_t)(lanes[0] >> 31 | (lanes[1] >> 31) << 1 | (lanes[2] >> 31) << 2 |
+                     (lanes[3] >> 31) << 3);
+#endif
+}
+
 // What every backend spells the same way.
 static inline @P@f4 @P@F4Set1(float x)
 {
