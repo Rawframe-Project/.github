@@ -3,6 +3,8 @@
 # canonical files change and every night, so a library that drifted, or one
 # that a canonical change left behind, shows here; its session then runs
 # maul/family_sync.py --write in its checkout.
+# On a pull request a library that is behind is only named: it cannot carry
+# what is not merged yet.
 name: maul-family
 
 on:
@@ -38,4 +40,14 @@ jobs:
             git clone -q --depth 1 "https://github.com/Rawframe-Project/$library.git" "$RUNNER_TEMP/maul/$library"
           done
       - name: Family files
-        run: python3 maul/family_sync.py --check --migrated --root "$RUNNER_TEMP/maul"
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          root=$RUNNER_TEMP/maul
+          python3 maul/family_sync.py --check --migrated --root "$root" && exit 0
+          [ "$EVENT" = pull_request ] || exit 1
+          # A library takes a change only after it is in, so a request is held
+          # to this: every library can take it, and is right once it has.
+          echo "The libraries above take this change after it is merged. Trying it on them:"
+          ls "$root" | xargs python3 maul/family_sync.py --write --root "$root"
+          python3 maul/family_sync.py --check --root "$root"
