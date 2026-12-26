@@ -9,7 +9,8 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG TARGETARCH
 
 # Compilers, the build tools, shellcheck for the shell scripts, age to
-# seal a fuzz finding for the maintainers, and the
+# seal a fuzz finding for the maintainers, valgrind to count a test's
+# instructions where its time would depend on the machine, and the
 # libraries the families' optional components and tests link: X11, Wayland
 # and XCB for windows, ALSA, Pulse and PipeWire for audio, lavapipe and the
 # validation layers for Vulkan, HarfBuzz and ICU as test oracles, a D-Bus
@@ -20,7 +21,7 @@ ARG TARGETARCH
 RUN apt-get update -q \
     && apt-get install -y -q --no-install-recommends \
         ca-certificates curl git git-lfs xz-utils unzip file age \
-        cmake ninja-build pkg-config ccache make python3 python3-pip python3-venv shellcheck \
+        cmake ninja-build pkg-config ccache make python3 python3-pip python3-venv shellcheck valgrind \
         clang-20 clang-tidy-20 lld-20 llvm-20 libclang-rt-20-dev libclang-rt-20-dev-wasm32 wasi-libc \
         gcc-14 g++-14 \
         libx11-dev libx11-data libxrandr-dev libxinerama-dev libxi-dev libxcursor-dev \
