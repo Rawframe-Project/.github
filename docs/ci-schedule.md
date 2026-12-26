@@ -17,6 +17,6 @@ The organization's repositories share one pool of free GitHub-hosted runners, ab
 | maul-anim | `7 6 * * *` | `11 8 * * 6` | `7 10 * * 0` |
 | maul-tween | `37 6 * * *` | `41 8 * * 6` | `12 10 * * 0` |
 | kest | `7 0 * * *` | `11 8 * * 0` | `17 10 * * 0` |
-| rawframe-engine | `37 0 * * *` | `41 8 * * 0` | `22 10 * * 0` |
+| rawframe-engine | `37 0 * * *` | nightly | `22 10 * * 0` |
 
 A repository's other scheduled workflows (screen readers, differentials, extended device suites) run inside its nightly slot as jobs of `ci`, or start 15 minutes after it. In `.github`, `maul-family` runs at `13 7 * * *`, after every nightly, and `ci-image` at `23 3 * * 1`.
