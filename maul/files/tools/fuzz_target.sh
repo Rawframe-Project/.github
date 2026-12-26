@@ -65,8 +65,10 @@
 # which it reads them a second time. libFuzzer names each input as it
 # times it, so its log stays on the machine as well. With --slow, an
 # input that takes longer than MS milliseconds is a finding of the kind
-# "slow", kept, sealed and reported like a crash. Without any input the
-# target does not run, since libFuzzer would start to fuzz.
+# "slow", kept, sealed and reported like a crash. An input that ends the
+# target is kept as "unfinished", since libFuzzer writes no finding for
+# an input it was given by name. Without any input the target does not
+# run, since libFuzzer would start to fuzz.
 #
 # AddressSanitizer's register dump is turned off: registers may hold the
 # input's bytes.
@@ -122,6 +124,18 @@ found() {
     grep -q -E '^==[0-9]+== *ERROR: |: runtime error: ' "$log"
 }
 
+# Keeps the inputs a list on stdin names as findings of the kind $1. The
+# list is read from the log, where the target may print what it likes, so
+# only a path that was among the inputs is taken, and an error, which
+# would name it, goes to the log.
+keep() {
+  local kind=$1 input sum
+  while IFS= read -r input; do
+    grep -q -z -F -x -e "$input" "$inputs" || continue
+    { sum=$(sha1sum <"$input") && cp -- "$input" "$crashes/$kind-${sum%% *}"; } 2>>"$log" || return 1
+  done
+}
+
 if [ "$mode" = merge ]; then
   log="$out/fuzz-logs/$name.merge.log"
   merged=$1
@@ -141,6 +155,7 @@ elif [ "$mode" = times ]; then
     shift
   done
   [ $# = 0 ] || shift
+  [ ${#dirs[@]} -gt 0 ] || usage
   find "${dirs[@]}" -type f -print0 | sort -z >"$inputs"
   if [ ! -s "$inputs" ]; then
     echo "$name: no inputs"
@@ -148,7 +163,8 @@ elif [ "$mode" = times ]; then
   fi
   ran=1
   xargs -0 "$target" "$@" -artifact_prefix="$crashes/" <"$inputs" >"$log" 2>&1 || ran=0
-  numbers=$(awk '
+  given=$(tr -d -c '\0' <"$inputs" | wc -c)
+  numbers=$(awk -v given="$given" '
     BEGIN { bands = split("10 30 100 300 1000 3000", below, " ") }
     /^Executed .* in [0-9]+ ms$/ {
       ms = $(NF - 1); count++; sum += ms
@@ -157,18 +173,19 @@ elif [ "$mode" = times ]; then
       n[b]++; time[b] += ms
     }
     END {
-      printf "  %d inputs in %.1f s, the longest %d ms\n", count, sum / 1000, longest
+      printf "  %d of %d inputs ran, in %.1f s, the longest %d ms\n", count, given, sum / 1000, longest
       for (b = 1; b <= bands + 1; b++)
         printf "  %-13s %6d inputs %9.1f s\n", \
           (b > bands ? "3000 ms on" : "under " below[b] " ms"), n[b], time[b] / 1000
     }' "$log")
+  awk '/^Running: / { if (open != "") print open; open = substr($0, 10) }
+    /^Executed .* in [0-9]+ ms$/ { open = "" }
+    END { if (open != "") print open }' "$log" >"$inputs.unfinished"
+  keep unfinished <"$inputs.unfinished" || ran=0
   if [ -n "$slow" ]; then
-    # A slow input is copied under its own kind, as libFuzzer names a crash.
     awk -v slow="$slow" '/^Executed .* in [0-9]+ ms$/ && $(NF - 1) + 0 > slow + 0 {
-      sub(/^Executed /, ""); sub(/ in [0-9]+ ms$/, ""); print }' "$log" |
-      while IFS= read -r input; do
-        cp "$input" "$crashes/slow-$(sha1sum <"$input" | cut -d' ' -f1)"
-      done
+      sub(/^Executed /, ""); sub(/ in [0-9]+ ms$/, ""); print }' "$log" >"$inputs.slow"
+    keep slow <"$inputs.slow" || ran=0
   fi
   if [ "$ran" = 1 ]; then
     # The first directory is where libFuzzer writes, so it gets an empty one.
