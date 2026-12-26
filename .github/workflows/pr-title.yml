@@ -24,7 +24,7 @@ permissions:
 jobs:
   title:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
       - name: Check the title
         env:
@@ -38,14 +38,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'EOF'
-          import json, os, re, sys, time, urllib.error, urllib.request
+          import json, os, random, re, sys, time, urllib.error, urllib.request
           # GitHub's API answers 429 or 5xx on a busy day, which says nothing
-          # about the title: asked again after 2, 4, 8 and 16 seconds.
+          # about the title: asked again over some two minutes, at times that
+          # differ from job to job, since many jobs start in one moment.
           def ask(path, accept):
               request = urllib.request.Request(
                   f"https://api.github.com/repos/{os.environ['REPO']}/{path}",
                   headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": accept})
-              for wait in (2, 4, 8, 16, 0):
+              for wait in (3, 6, 12, 24, 48, 0):
                   try:
                       with urllib.request.urlopen(request, timeout=10) as f:
                           return json.load(f)
@@ -53,7 +54,7 @@ jobs:
                       code = getattr(e, "code", 0)
                       if not wait or (code and code != 429 and code < 500):
                           raise
-                      time.sleep(wait)
+                      time.sleep(wait * random.uniform(1, 1.5))
           title = os.environ["TITLE"]
           scopes = os.environ["SCOPES"].split()
           types = "feat|fix|perf|refactor|docs|test|build|ci|chore"
