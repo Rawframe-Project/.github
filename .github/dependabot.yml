@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, /.github/actions/zizmor]
     schedule:
       interval: weekly
     # A release is taken a week after it is published, once others have run it.

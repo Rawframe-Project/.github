@@ -6,6 +6,10 @@
 #   jobs:
 #     zizmor:
 #       uses: Rawframe-Project/.github/.github/workflows/zizmor.yml@<sha> # v<version>
+#
+# A repository that keeps its short checks in one job calls
+# .github/actions/zizmor as a step instead. The pin and the version below are
+# also that action's: they move together.
 name: zizmor
 
 on:
