@@ -37,12 +37,13 @@ jobs:
         if: ${{ !cancelled() }}
         uses: $/.github/actions/zizmor
       # The reusable workflow cannot call the action at its own commit, so the
-      # audit's pin and version stand in both.
+      # audit stands in both files, as the last step of each: everything from
+      # its pin to the end has to be the same.
       - name: The audit's two copies are the same
         if: ${{ !cancelled() }}
         run: |
-          audit() { grep -E 'zizmorcore/zizmor-action@|^ +(version|advanced-security|annotations):' "$1" | sed 's/^[ -]*//'; }
+          audit() { sed -n '/uses: zizmorcore\/zizmor-action@/,$p' "$1" | sed 's/^[ -]*//'; }
           audit .github/workflows/zizmor.yml > /tmp/workflow
           audit .github/actions/zizmor/action.yml > /tmp/action
-          [ "$(wc -l < /tmp/workflow)" = 4 ]
+          test -s /tmp/workflow
           diff /tmp/workflow /tmp/action
