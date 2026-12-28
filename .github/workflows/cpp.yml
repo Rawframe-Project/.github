@@ -75,6 +75,10 @@ defaults:
     shell: bash
 
 env:
+  # git waits for ever for a server that has gone silent, and actions/checkout
+  # tries again only when git fails.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
   CCACHE_MAXSIZE: 2G
   CTEST_OUTPUT_ON_FAILURE: "1"
 
