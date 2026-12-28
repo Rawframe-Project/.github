@@ -32,10 +32,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Documentation
-        uses: ./.github/actions/docs-check
+        uses: $/.github/actions/docs-check
       - name: Workflow audit
         if: ${{ !cancelled() }}
-        uses: ./.github/actions/zizmor
+        uses: $/.github/actions/zizmor
       # The reusable workflow cannot call the action at its own commit, so the
       # audit's pin and version stand in both.
       - name: The audit's two copies are the same
