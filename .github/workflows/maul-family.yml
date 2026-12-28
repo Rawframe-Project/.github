@@ -43,7 +43,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/maul"
           for library in $(sed 's/#.*//' maul/libraries.txt | awk 'NF {print $1}'); do
-            git clone -q --depth 1 "https://github.com/Rawframe-Project/$library.git" "$RUNNER_TEMP/maul/$library"
+            # A server that goes silent ends a clone after half a minute.
+            for try in 1 2 3; do
+              git clone -q --depth 1 "https://github.com/Rawframe-Project/$library.git" "$RUNNER_TEMP/maul/$library" && break
+              [ "$try" -lt 3 ] || exit 1
+            done
           done
       - name: Family files
         env:

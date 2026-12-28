@@ -50,8 +50,9 @@ jobs:
           count=0
           while read -r id key; do
             if ! out=$(gh api -X DELETE "repos/$REPO/actions/caches/$id" 2>&1); then
-              # Another run's prune may have deleted it first.
-              grep -q 'HTTP 404' <<<"$out" || { echo "$out" >&2; exit 1; }
+              # Another run's prune may have deleted it first. An entry that
+              # stays costs room until the next run, which is no fault of main.
+              grep -q 'HTTP 404' <<<"$out" || echo "::warning::$key was not deleted: $(tail -n 1 <<<"$out")"
               continue
             fi
             echo "deleted $key"; count=$((count + 1))
