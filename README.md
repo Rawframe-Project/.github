@@ -15,6 +15,7 @@ Shared files for every repository of the Rawframe Project organization.
 - `maul/` holds the Maul family's shared files and `family_sync.py`, which writes them into a library; `.github/workflows/maul-family.yml` checks every migrated library against them. See `maul/README.md`.
 - `ci/cpp/` is the CI image for C and C++, published by `.github/workflows/ci-image.yml` as `ghcr.io/rawframe-project/ci-cpp:<VERSION>`.
 - `.github/actions/docs-check/` is the documentation check as an action. A repository calls it from its own job after checking itself out, pinned like a reusable workflow, and the action runs `scripts/docs_check.py` from that same commit. `.github/actions/zizmor/` is the audit of `zizmor.yml` as a step.
+- `.github/workflows/checks.yml` runs both actions on this repository's own pull requests.
 - `scripts/docs_check.py` is the documentation check the action runs. Run it locally from a repository root with `python3 <path>/scripts/docs_check.py`.
 - `workflow-templates/` holds the Scorecard and release workflows each repository copies into its own `.github/workflows/` (replace `$default-branch` with `main`). They are templates rather than reusable workflows because Scorecard must run from the repository it grades and release builds differ per repository.
 - Every action is pinned by commit SHA, with the version in a comment; Dependabot keeps the pins current.

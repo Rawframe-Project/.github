@@ -1,0 +1,48 @@
+# The checks of this repository's own pull requests: the documentation rules
+# and the workflow audit, run by the very actions it offers.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Documentation
+        uses: ./.github/actions/docs-check
+      - name: Workflow audit
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/zizmor
+      # The reusable workflow cannot call the action at its own commit, so the
+      # audit's pin and version stand in both.
+      - name: The audit's two copies are the same
+        if: ${{ !cancelled() }}
+        run: |
+          audit() { grep -E 'zizmorcore/zizmor-action@|^ +(version|advanced-security|annotations):' "$1" | sed 's/^[ -]*//'; }
+          audit .github/workflows/zizmor.yml > /tmp/workflow
+          audit .github/actions/zizmor/action.yml > /tmp/action
+          [ "$(wc -l < /tmp/workflow)" = 4 ]
+          diff /tmp/workflow /tmp/action
