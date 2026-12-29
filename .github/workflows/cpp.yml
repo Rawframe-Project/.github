@@ -13,7 +13,7 @@
 #           include:
 #             - { preset: linux-clang-asan, repeat: 3 }
 #             - { preset: linux-gcc }
-#             - { preset: windows-clang-cl, runner: windows-2025 }
+#             - { preset: windows-ninja, runner: windows-2025 }
 #       uses: Rawframe-Project/.github/.github/workflows/cpp.yml@<sha> # v<version>
 #       with:
 #         preset: ${{ matrix.preset }}
@@ -21,6 +21,14 @@
 #         repeat: ${{ matrix.repeat || 1 }}
 #
 # Pin it by commit like any action. A new CI image arrives with a new pin.
+#
+# On Windows a preset takes the Ninja generator and names clang-cl as its
+# compiler: Visual Studio's generator does not call ccache. A repository that
+# promises its users that generator builds with it at night.
+#
+# A ccache entry costs a run on main about a second for each 20 MB, and 3 to 4
+# seconds at the least, so a preset whose cold build is shorter gains nothing
+# by one.
 name: cpp
 
 on:
@@ -159,6 +167,17 @@ jobs:
           path: .cache/downloads
           key: downloads-${{ inputs.runner }}-${{ inputs.preset }}-${{ hashFiles(inputs.download-keys) }}
 
+      # Ninja finds clang-cl by PATH, where the runner has an LLVM of its own,
+      # older than Visual Studio's, which it would take without a word.
+      - name: Visual Studio's clang-cl
+        if: runner.os == 'Windows'
+        run: |
+          vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath | tr -d '\r')
+          bin="$vs\\VC\\Tools\\Llvm\\$RUNNER_ARCH\\bin"
+          [ -x "$bin/clang-cl.exe" ] || bin="$vs\\VC\\Tools\\Llvm\\x64\\bin"
+          [ -x "$bin/clang-cl.exe" ] || { echo "::error::no clang-cl in Visual Studio: $bin"; exit 1; }
+          echo "$bin" >> "$GITHUB_PATH"
+
       - name: Setup
         if: inputs.setup != ''
         env:
@@ -180,7 +199,9 @@ jobs:
         env:
           PRESET: ${{ inputs.preset }}
         run: |
-          cmake --build --preset "$PRESET"
+          # MSBuild builds one project after another unless it is told a number;
+          # only Windows sets this variable.
+          cmake --build --preset "$PRESET" ${NUMBER_OF_PROCESSORS:+--parallel "$NUMBER_OF_PROCESSORS"}
           if command -v ccache >/dev/null; then ccache --show-stats; fi
 
       - name: Test
