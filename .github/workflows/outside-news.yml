@@ -1,0 +1,106 @@
+# Tells the maintainers' Discord channel what people outside the organization
+# do in its public repositories: a new pull request, issue, star or fork. An
+# organization webhook cannot tell an outsider's issue from a maintainer's, so
+# this asks the API on a schedule, with the repository's own token.
+#
+# A run covers the time from the last scheduled run that succeeded to its own
+# start, so a late or failed run loses nothing. A pull request that changes
+# this file prints the last week's news and sends none.
+name: outside-news
+
+on:
+  pull_request:
+    paths: [.github/workflows/outside-news.yml]
+  schedule:
+    - cron: "7-59/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: outside-news-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  news:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read # the time of the last run that succeeded
+    steps:
+      - name: Collect the news and send it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK: ${{ github.event_name != 'pull_request' && secrets.DISCORD_NEWS_WEBHOOK || '' }}
+          EVENT: ${{ github.event_name }}
+          MAINTAINERS: ${{ vars.MAINTAINERS }} # logins, a space between them
+          ORG: ${{ github.repository_owner }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ "$EVENT" != pull_request ] && [ -z "$DISCORD_WEBHOOK" ]; then
+            echo "::error::the secret DISCORD_NEWS_WEBHOOK is not set"; exit 1
+          fi
+          # The search index is a little behind, so both ends lie two minutes back.
+          back() { date -u -d "$1 - 2 minutes" +%Y-%m-%dT%H:%M:%SZ; }
+          until=$(back "$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .created_at)")
+          if [ "$EVENT" = pull_request ]; then
+            since=$(date -u -d "$until - 7 days" +%Y-%m-%dT%H:%M:%SZ)
+          else
+            last=$(gh api "repos/$REPO/actions/workflows/outside-news.yml/runs?event=schedule&status=success&per_page=1" \
+              --jq '.workflow_runs[0].created_at // empty')
+            if [ -n "$last" ]; then since=$(back "$last"); else since=$(date -u -d "$until - 1 day" +%Y-%m-%dT%H:%M:%SZ); fi
+          fi
+          echo "News from $since to $until"
+
+          # The maintainers open hundreds of issues a week and a search ends at a
+          # thousand, so the search itself leaves them out.
+          [ -n "$MAINTAINERS" ] || { echo "::error::the variable MAINTAINERS is not set"; exit 1; }
+          read -ra maintainers <<<"$MAINTAINERS"
+
+          # One line of JSON for each: when, kind, repository, who, title, url.
+          for kind in pr issue; do
+            gh api --paginate -X GET search/issues -f per_page=100 \
+              -f q="org:$ORG is:public is:$kind created:$since..$until ${maintainers[*]/#/-author:}" \
+              | jq -c --arg kind "$kind" '.items[] | select(.user.type == "User")
+                  | {at: .created_at, kind: $kind, repo: (.repository_url | split("/")[-1]),
+                     who: .user.login, title: "#\(.number) \(.title)", url: .html_url}'
+          done > found.jsonl
+          gh api graphql -F org="$ORG" -f query='
+            query($org: String!) {
+              organization(login: $org) {
+                repositories(first: 100, privacy: PUBLIC) {
+                  nodes {
+                    name url
+                    stargazers(first: 50, orderBy: {field: STARRED_AT, direction: DESC}) { edges { starredAt node { login } } }
+                    forks(first: 50, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { createdAt url owner { login } } }
+                  }
+                }
+              }
+            }' | jq -c '.data.organization.repositories.nodes[] | . as $repo
+              | (.stargazers.edges[] | {at: .starredAt, kind: "star", repo: $repo.name, who: .node.login, title: "", url: $repo.url}),
+                (.forks.nodes[] | {at: .createdAt, kind: "fork", repo: $repo.name, who: .owner.login, title: "", url})' >> found.jsonl
+
+          # Both ends of a search are inside it, so the start is left out here.
+          jq -sc --arg since "$since" --arg until "$until" '($ARGS.positional) as $maintainers
+              | sort_by(.at)[] | select(.at > $since and .at <= $until)
+              | select(.who | IN($maintainers[]) | not)' found.jsonl --args "${maintainers[@]}" > news.jsonl
+          jq -r '[.at, .kind, .repo, .who, .title] | @tsv' news.jsonl
+          [ "$EVENT" != pull_request ] || exit 0
+
+          # Discord takes ten embeds in a message. The titles are strangers'
+          # words, so no mention in them may ring.
+          jq -sc 'def kinds: {pr: ["New pull request", 5763719], issue: ["New issue", 15105570],
+                              star: ["New star", 16705372], fork: ["Forked", 3447003]};
+                  range(0; length; 10) as $i | .[$i:$i + 10] | {allowed_mentions: {parse: []}, embeds: map(
+                    {title: ("\(kinds[.kind][0]) in \(.repo)" + (if .title == "" then "" else ": \(.title)" end))[:256],
+                     url, color: kinds[.kind][1], timestamp: .at,
+                     author: {name: .who, url: "https://github.com/\(.who)"}})}' news.jsonl > messages.jsonl
+          while IFS= read -r message; do
+            curl -sS --fail --retry 3 --max-time 20 -o /dev/null \
+              -H 'Content-Type: application/json' --data-binary @- "$DISCORD_WEBHOOK" <<<"$message"
+            sleep 1
+          done < messages.jsonl
