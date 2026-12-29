@@ -19,6 +19,6 @@ GitHub starts a scheduled run hours after its line: 5 to 11 of them in December 
 | maul-anim | `37 18 * * *` | `11 8 * * 6` | `7 10 * * 0` |
 | maul-tween | `52 18 * * *` | `41 8 * * 6` | `12 10 * * 0` |
 | kest | `7 15 * * *` | `11 8 * * 0` | `17 10 * * 0` |
-| rawframe-engine | `37 15 * * *` | nightly | `22 10 * * 0` |
+| rawframe-engine | `37 15 * * *` | `53 15 * * *`, nightly | `22 10 * * 0` |
 
-A repository's other scheduled workflows (screen readers, differentials, extended device suites) run inside its nightly slot as jobs of `ci`, or start 15 minutes after it. In `.github`, `maul-family` runs at `13 7 * * *`, after every nightly, and `ci-image` at `23 3 * * 1`.
+A repository's other scheduled workflows (screen readers, differentials, extended device suites) run inside its nightly slot as jobs of `ci`, or start 8 minutes after it, where no other slot begins: `extended` of `rawframe-engine` at `45 15 * * *`, `nightly` of `maul-anim` at `45 18 * * *`. In `.github`, `maul-family` runs at `13 7 * * *`, after every nightly, and `ci-image` at `23 3 * * 1`.
