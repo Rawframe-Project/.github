@@ -123,12 +123,14 @@ jobs:
           fi
           echo "cpu=$cpu" >> "$GITHUB_OUTPUT"
 
+      # Two dashes end the preset's name: with one, linux-clang-20 would also
+      # restore the entry of linux-clang-20-asan, whose objects it cannot use.
       - name: Restore ccache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/ccache
-          key: ccache-${{ inputs.runner }}-${{ inputs.preset }}-${{ github.sha }}
-          restore-keys: ccache-${{ inputs.runner }}-${{ inputs.preset }}-
+          key: ccache-${{ inputs.runner }}-${{ inputs.preset }}--${{ github.sha }}
+          restore-keys: ccache-${{ inputs.runner }}-${{ inputs.preset }}--
 
       - name: Restore shader cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -170,6 +172,7 @@ jobs:
           if command -v ccache >/dev/null; then
             export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
             ccache --zero-stats >/dev/null
+            echo "CCACHE_SINCE=$(date +%s)" >> "$GITHUB_ENV"
           fi
           cmake --preset "$PRESET"
 
@@ -206,12 +209,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # Keeps what this build used and drops the objects of earlier commits,
+      # which would otherwise pile up to CCACHE_MAXSIZE in every preset's entry.
+      # A failed build may not have used them all, so it drops none.
+      - name: Drop unused ccache objects
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.CCACHE_SINCE != ''
+        run: |
+          ccache --evict-older-than "$(($(date +%s) - CCACHE_SINCE + 1))s"
+          ccache --show-stats | grep -i 'cache size'
+
       - name: Save ccache
         if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/ccache
-          key: ccache-${{ inputs.runner }}-${{ inputs.preset }}-${{ github.sha }}
+          key: ccache-${{ inputs.runner }}-${{ inputs.preset }}--${{ github.sha }}
 
       # hashFiles() runs on the runner host, which cannot read the folders
       # Mesa creates inside the container, so the check is a step instead.

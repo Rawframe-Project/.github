@@ -6,7 +6,8 @@
 #
 # An entry is replaced when its key ends in a commit (40 hex digits) or a run
 # id (9 or more digits) and a newer entry on main has the same key up to that
-# suffix. Every other entry, and every entry of another branch, is kept.
+# suffix and the dashes before it. Every other entry, and every entry of
+# another branch, is kept.
 #
 # Call it from main's runs only, after every job that saves a cache:
 #
@@ -42,7 +43,7 @@ jobs:
         run: |
           gh api --paginate "repos/$REPO/actions/caches?ref=refs/heads/main&per_page=100" --jq '.actions_caches[]' |
             jq -rs '
-              def suffix: "-([0-9a-f]{40}|[0-9]{9,})$";
+              def suffix: "-+([0-9a-f]{40}|[0-9]{9,})$";
               map(select(.key | test(suffix)) | .family = (.key | sub(suffix; "")))
               | group_by(.family)[]
               | sort_by(.created_at, .id) | .[:-1][]
