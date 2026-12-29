@@ -1,7 +1,8 @@
-# Tells the maintainers' Discord channel what people outside the organization
-# do in its public repositories: a new pull request, issue, star or fork. An
-# organization webhook cannot tell an outsider's issue from a maintainer's, so
-# this asks the API on a schedule, with the repository's own token.
+# Tells the maintainers' Discord channel of a new pull request or issue from
+# outside the organization in any of its public repositories. An organization
+# webhook cannot tell an outsider's issue from a maintainer's, so this asks the
+# API on a schedule, with the repository's own token. Stars and forks come
+# through a webhook: that token may not list who starred a repository.
 #
 # A run covers the time from the last scheduled run that succeeded to its own
 # start, so a late or failed run loses nothing. A pull request that changes
@@ -69,34 +70,17 @@ jobs:
                   | {at: .created_at, kind: $kind, repo: (.repository_url | split("/")[-1]),
                      who: .user.login, title: "#\(.number) \(.title)", url: .html_url}'
           done > found.jsonl
-          gh api graphql -F org="$ORG" -f query='
-            query($org: String!) {
-              organization(login: $org) {
-                repositories(first: 100, privacy: PUBLIC) {
-                  nodes {
-                    name url
-                    stargazers(first: 50, orderBy: {field: STARRED_AT, direction: DESC}) { edges { starredAt node { login } } }
-                    forks(first: 50, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { createdAt url owner { login } } }
-                  }
-                }
-              }
-            }' | jq -c '.data.organization.repositories.nodes[] | . as $repo
-              | (.stargazers.edges[] | {at: .starredAt, kind: "star", repo: $repo.name, who: .node.login, title: "", url: $repo.url}),
-                (.forks.nodes[] | {at: .createdAt, kind: "fork", repo: $repo.name, who: .owner.login, title: "", url})' >> found.jsonl
 
           # Both ends of a search are inside it, so the start is left out here.
-          jq -sc --arg since "$since" --arg until "$until" '($ARGS.positional) as $maintainers
-              | sort_by(.at)[] | select(.at > $since and .at <= $until)
-              | select(.who | IN($maintainers[]) | not)' found.jsonl --args "${maintainers[@]}" > news.jsonl
+          jq -sc --arg since "$since" 'sort_by(.at)[] | select(.at > $since)' found.jsonl > news.jsonl
           jq -r '[.at, .kind, .repo, .who, .title] | @tsv' news.jsonl
           [ "$EVENT" != pull_request ] || exit 0
 
           # Discord takes ten embeds in a message. The titles are strangers'
           # words, so no mention in them may ring.
-          jq -sc 'def kinds: {pr: ["New pull request", 5763719], issue: ["New issue", 15105570],
-                              star: ["New star", 16705372], fork: ["Forked", 3447003]};
+          jq -sc 'def kinds: {pr: ["New pull request", 5763719], issue: ["New issue", 15105570]};
                   range(0; length; 10) as $i | .[$i:$i + 10] | {allowed_mentions: {parse: []}, embeds: map(
-                    {title: ("\(kinds[.kind][0]) in \(.repo)" + (if .title == "" then "" else ": \(.title)" end))[:256],
+                    {title: "\(kinds[.kind][0]) in \(.repo): \(.title)"[:256],
                      url, color: kinds[.kind][1], timestamp: .at,
                      author: {name: .who, url: "https://github.com/\(.who)"}})}' news.jsonl > messages.jsonl
           while IFS= read -r message; do

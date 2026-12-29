@@ -13,7 +13,7 @@ Shared files for every repository of the Rawframe Project organization.
   - `cache-prune.yml`: deletes the cache entries of `main` that a newer save replaced.
   - `pr-gate.yml`: closes a pull request from outside the organization that does not close an `accepted` issue.
 - `maul/` holds the Maul family's shared files and `family_sync.py`, which writes them into a library; `.github/workflows/maul-family.yml` checks every migrated library against them. See `maul/README.md`.
-- `.github/workflows/outside-news.yml` tells the maintainers' Discord channel of new pull requests, issues, stars and forks from outside. The channel's webhook is the secret `DISCORD_NEWS_WEBHOOK`.
+- `.github/workflows/outside-news.yml` tells the maintainers' Discord channel of new pull requests and issues from outside. The channel's webhook is the secret `DISCORD_NEWS_WEBHOOK`.
 - `ci/cpp/` is the CI image for C and C++, published by `.github/workflows/ci-image.yml` as `ghcr.io/rawframe-project/ci-cpp:<VERSION>`.
 - `.github/actions/docs-check/` is the documentation check as an action. A repository calls it from its own job after checking itself out, pinned like a reusable workflow, and the action runs `scripts/docs_check.py` from that same commit. `.github/actions/zizmor/` is the audit of `zizmor.yml` as a step.
 - `.github/workflows/checks.yml` runs both actions on this repository's own pull requests.
