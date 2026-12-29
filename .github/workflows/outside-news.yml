@@ -41,6 +41,17 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: |
+          q() { echo "== $1"; gh api graphql -F org="$ORG" -f query="query(\$org:String!){organization(login:\$org){repositories(first:3,privacy:PUBLIC){nodes{name $1}}}}" 2>&1 | cut -c1-600 || true; }
+          q ''
+          q 'stargazerCount'
+          q 'stargazers(first:2){edges{starredAt}}'
+          q 'stargazers(first:2){edges{starredAt node{login}}}'
+          q 'forks(first:2){nodes{createdAt url}}'
+          q 'forks(first:2){nodes{createdAt url owner{login}}}'
+          echo "== rest"
+          gh api -H 'Accept: application/vnd.github.star+json' "repos/$ORG/maul2d/stargazers?per_page=2" 2>&1 | cut -c1-300 || true
+          gh api "repos/$ORG/maul2d/forks?sort=newest&per_page=2" --jq '.[]|[.created_at,.owner.login]|@tsv' 2>&1 | cut -c1-300 || true
+          exit 0
           if [ "$EVENT" != pull_request ] && [ -z "$DISCORD_WEBHOOK" ]; then
             echo "::error::the secret DISCORD_NEWS_WEBHOOK is not set"; exit 1
           fi
