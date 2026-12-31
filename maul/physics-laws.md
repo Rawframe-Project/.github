@@ -31,13 +31,14 @@ Each is asked over sizes from centimeters to tens of meters, over 30 to 240 step
 | `rest` | How deep a body lies under its own weight, at every size | The same |
 | `heavy` | A heavy body on a light one, up to a hundred times its mass | The same |
 | `tower` | Columns that have to stand for half a minute | The same |
-| `still` | Columns of every height from 2 up come to rest, at every rate | The same |
-| `shots` | Bodies thrown at ground of every make; a body without the bullet flag at ground that stands, a bullet at ground that can move | Add ground with one side |
+| `still` | Columns of every height from 2 up come to rest, at every rate | The same, with boxes of 20 cm too |
+| `shots` | Bodies thrown at ground of every make; a body without the bullet flag at ground that stands, a bullet at ground that can move | Add ground with one side: its corners, its open ends, and ground that turns |
 | `press` | A box between two plates stays there and goes through neither | The same |
 | `belt` | A body on a belt or a platform gets its speed | The same |
 | `chain` | A hanging chain is as long as its links and hangs still, under loads up to a hundred links | The same |
 | `motor` | Torque over inertia, the speed asked for, an arm that is held, and one that is too heavy | The same |
 | `float` | A body in water lies as deep as it is dense | Where there is water |
+| `origin` | A body, a cast shape or a character described from another origin does the same and gets the same answers, at ground of every make | The same |
 | `turned` | A scene turned by a quarter, or seen in a mirror, ends the same, body by body | The same |
 
 ## 2. Beside other engines
@@ -74,6 +75,8 @@ and in which bodies are woken, pushed, disabled, changed in kind and destroyed o
 - What is static, disabled or asleep stays where it is. What is kinematic goes where its speed takes it.
 - A sensor pushes nobody: the world without the sensors goes the same way.
 - Nothing passes what stands.
+- Nothing hangs: no body stays in its place for half a second with a speed of over 1 m/s. A sweep that puts a body back where the step began, at a point where no contact takes its speed, does so for good.
+- What never comes near anything flies as it does in an empty world.
 - Without a motor or anything kinematic, energy does not grow, so no body rises higher than all of them together could lift it.
 - The same world on several threads has the same hash.
 - A world that is saved in the middle and restored has the same hash as the one that went on, after every step to the end.
