@@ -165,8 +165,11 @@ jobs:
                   files = ask(f"pulls/{os.environ['NUMBER']}/files?per_page=100&page={page}", "application/vnd.github+json")
                   for file in files:
                       for path, gone in kinds:
-                          # A diff too large to be shown has no patch: asked too.
-                          if re.search(path, file["filename"]) and ("patch" not in file or re.search(rf"(?m)^-(?!--).*(?:{gone})", file["patch"])):
+                          # A diff too large to be shown has no patch and is
+                          # asked too, as a binary one is; a file that only
+                          # moved has none either, and changes nothing.
+                          moved = file["status"] == "renamed" and not file["changes"]
+                          if re.search(path, file["filename"]) and not moved and ("patch" not in file or re.search(rf"(?m)^-(?!--).*(?:{gone})", file["patch"])):
                               seen.add(file["filename"])
                   if len(files) < 100:
                       break
