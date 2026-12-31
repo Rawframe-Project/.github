@@ -6,6 +6,7 @@ The files every Maul library shares, kept here once.
 - `renamed/` holds shared sources a library carries under its own prefixes, and under `LICENSES/` the license texts those that follow outside code need; `@P@`, `@PP@`, `@OPT@` and `@LIB@` become the library's API, macro and option prefixes and its name.
 - `libraries.txt` names the libraries, their prefixes and the renamed files each uses.
 - `removed.txt` lists files the family no longer shares; a library must not carry them.
+- `physics-laws.md` lists what Maul2D and Maul3D are asked against physics, against other engines and in random worlds. It is not copied.
 
 A change to a shared file is made here first, then each library takes it in its own pull request, from the workspace root:
 
