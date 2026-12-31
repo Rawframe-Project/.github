@@ -17,6 +17,14 @@ on:
         description: Space-separated scopes the repository accepts. Empty accepts any lower-case scope.
         type: string
         default: ""
+      results:
+        description: >-
+          What a change of results looks like in this repository's diff: one
+          line for each kind, a pattern for the file's path and, after a
+          space, a pattern for the line that goes. Below 1.0.0 such a change
+          is a breaking one, or the body has a line "No break: <why>".
+        type: string
+        default: ""
 
 permissions:
   pull-requests: read
@@ -30,6 +38,7 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
           SCOPES: ${{ inputs.scopes }}
+          RESULTS: ${{ inputs.results }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           BODY: ${{ github.event.pull_request.body }}
           REPO: ${{ github.repository }}
@@ -92,6 +101,21 @@ jobs:
                   problems.append(f"the repository is at {major}.x, which takes no breaking change: make it additive and drop the '!'")
               if re.search(r"(?m)^BREAKING[ -]CHANGE:", os.environ.get("BODY") or ""):
                   problems.append(f"the repository is at {major}.x, which takes no breaking change: make it additive and drop the BREAKING CHANGE footer")
+          # Below 1.0.0 the '!' and the footer are one statement: the title says
+          # that somebody has to act, the footer says who and how. release-
+          # please takes all that follows the footer for its text, so nothing
+          # stands behind it.
+          text = os.environ.get("BODY") or ""
+          bang = bool(m) and title[m.end(1) + len(m.group(2) or "")] == "!"
+          footer = re.search(r"(?m)^BREAKING[ -]CHANGE: ", text)
+          person = not os.environ["AUTHOR"].endswith("[bot]")
+          if major == 0 and m and person:
+              if bang and not footer:
+                  problems.append("the title has a '!' and the body no 'BREAKING CHANGE: ' footer that says who has to do what")
+              if footer and not bang:
+                  problems.append("the body has a BREAKING CHANGE footer and the title no '!'")
+              if footer and re.search(r"(?m)^#+ ", text[footer.end():]):
+                  problems.append("the BREAKING CHANGE footer is not the last part of the body: what follows it goes into the changelog with it")
           # The body becomes the squash commit's message, which release-please
           # parses line by line as possible commit headers. A line that starts
           # with a name and "(" whose scope does not close before another "("
@@ -132,6 +156,22 @@ jobs:
                           problems.append(f"test/hashes.txt moves a golden line, a change of results: title it feat, or fix when it corrects a promised result, not {m.group(1)}")
                   if len(files) < 100:
                       break
+          # What the repository names as a change of results is a breaking one
+          # below 1.0.0, unless the body says why nobody has to act.
+          kinds = [line.split(None, 1) for line in os.environ.get("RESULTS", "").splitlines() if line.strip()]
+          if kinds and major == 0 and m and person and not bang and not re.search(r"(?m)^No break: \S", text):
+              seen = set()
+              for page in range(1, 31):
+                  files = ask(f"pulls/{os.environ['NUMBER']}/files?per_page=100&page={page}", "application/vnd.github+json")
+                  for file in files:
+                      for path, gone in kinds:
+                          # A diff too large to be shown has no patch: asked too.
+                          if re.search(path, file["filename"]) and ("patch" not in file or re.search(rf"(?m)^-(?!--).*(?:{gone})", file["patch"])):
+                              seen.add(file["filename"])
+                  if len(files) < 100:
+                      break
+              for name in sorted(seen):
+                  problems.append(f"{name} changes results or a format: give the title a '!' and the body its footer, or a line 'No break: <why>'")
           for p in problems:
               print(f"pull request: {p}")
           sys.exit(1 if problems else 0)
